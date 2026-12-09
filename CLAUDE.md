@@ -164,8 +164,13 @@ under "Размещение изменяемых данных".
   otherwise the database ends up holding `Playhouse &#40;Play House&#41;`. This affects 76,331 names.
 - Import item types `S`, `P`, `M`, `G`, `B`, `C`. Do not import `I`, `O`, `U` — they never appear
   inside inventories.
-- Updates are incremental, driven by comparing CRC32 values from the zip central directory. The dates
-  in `btinvlist.csv` are unusable for this: two thirds of them are empty.
+- **Every import replaces the catalog whole**: `bl_*` is emptied and refilled in one transaction,
+  with foreign-key checks switched off around it (outside the transaction — inside one, the `PRAGMA`
+  silently does nothing), because the collection references `bl_item_types`. The collection itself
+  is never touched; BrickLink renames are applied to it afterwards (`ApplyRenames`).
+- Updates are **not** incremental yet. The CRC32 values from the zip central directory are recorded
+  in `bl_zip_index` for that purpose, but nothing reads them. If incremental updates are ever built,
+  drive them by those values: the dates in `btinvlist.csv` are unusable, two thirds of them empty.
 - Idempotent: re-running against the same release must not change any data.
 
 ## Never call out to the network from a web request
