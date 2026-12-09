@@ -3,6 +3,20 @@
 Notable changes, newest first. Versions follow [semantic versioning](https://semver.org):
 the middle number moves when something is added, the last one when something is fixed.
 
+## 1.11.2 — 2026-12-09
+
+### Added
+
+- **Instructions for an assembly.** "Manage the assembly" takes a file of any kind up to 10 MB —
+  a PDF, a scan, a model — beside the picture, and removes it again. Once attached, the card
+  shows an "Instructions" link that downloads the file under its own name, never previewing it.
+
+### Fixed
+
+- **A refused assembly picture says so.** A picture over 4 MB or a file that is not a picture
+  used to vanish without a word; now the page explains why, and a file that is too large is
+  turned away before it is sent.
+
 ## 1.11.1 — 2026-11-24
 
 ### Fixed

@@ -61,7 +61,7 @@ page of its own and a quantity you can change. Adding one asks how many, in
 which colour, and whether it starts a new lot or tops up one already held.
 
 **Assemblies.** A model of your own making — a group of loose parts with a name,
-a photo and notes. Parts move in from the loose pile and back out again, so the
+a photo, its building instructions and notes. Parts move in from the loose pile and back out again, so the
 collection holds the same bricks either way, and an assembly knows what it is
 still short of.
 
