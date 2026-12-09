@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AssemblyImageController;
+use App\Http\Controllers\AssemblyInstructionController;
 use App\Http\Controllers\ItemImageController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,3 +28,9 @@ Route::get('/images/{type}/{id}/{color}', [ItemImageController::class, 'show'])
 Route::get('/images/assembly/{entry}', [AssemblyImageController::class, 'show'])
     ->where('entry', '[0-9]+')
     ->name('assembly.image');
+
+// Инструкция сборки — тоже байты без сессии. Отдельный префикс: это не
+// картинка, и браузер получает её только как скачивание.
+Route::get('/files/assembly/{entry}/instruction', [AssemblyInstructionController::class, 'show'])
+    ->where('entry', '[0-9]+')
+    ->name('assembly.instruction');

@@ -69,7 +69,15 @@ async function saveName() {
     }
 }
 
+/*
+ * Картинка проверяется так же, как инструкция ниже: размер — до отправки,
+ * отказ сервера (не тот тип, слишком большая) — тостом. Раньше отказ
+ * пропадал молча: поле очищалось, а картинка просто не появлялась.
+ */
+const COVER_MAX_BYTES = 4 * 1024 * 1024;
+
 const cover = ref(null);
+const uploadingCover = ref(false);
 
 function uploadCover(event) {
     const file = event.target.files?.[0];
@@ -78,15 +86,72 @@ function uploadCover(event) {
         return;
     }
 
+    if (file.size > COVER_MAX_BYTES) {
+        notify(t('assembly.cover_too_large'), 'danger');
+        cover.value.value = '';
+
+        return;
+    }
+
+    uploadingCover.value = true;
+
     router.post(url(`/assemblies/${props.entry.id}/image`), { image: file }, {
         forceFormData: true,
         preserveScroll: true,
-        onFinish: () => (cover.value.value = ''),
+        onError: (errors) => notify(Object.values(errors).join(' '), 'danger'),
+        onFinish: () => {
+            uploadingCover.value = false;
+            cover.value.value = '';
+        },
     });
 }
 
 function removeCover() {
     router.delete(url(`/assemblies/${props.entry.id}/image`), { preserveScroll: true });
+}
+
+/*
+ * Инструкция — любой файл до 10 МБ. Размер проверяется и здесь, до отправки:
+ * иначе человек ждёт, пока уйдут мегабайты, только чтобы услышать отказ.
+ * Сервер всё равно проверяет сам, и его отказ показывается тостом — молча
+ * не сохранившийся файл хуже громкой ошибки.
+ */
+const INSTRUCTION_MAX_BYTES = 10 * 1024 * 1024;
+
+const instructionInput = ref(null);
+const uploadingInstruction = ref(false);
+
+const instructionHref = computed(() => url(`/files/assembly/${props.entry.id}/instruction`));
+
+function uploadInstruction(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
+        return;
+    }
+
+    if (file.size > INSTRUCTION_MAX_BYTES) {
+        notify(t('assembly.instruction_too_large'), 'danger');
+        instructionInput.value.value = '';
+
+        return;
+    }
+
+    uploadingInstruction.value = true;
+
+    router.post(url(`/assemblies/${props.entry.id}/instruction`), { instruction: file }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onError: (errors) => notify(Object.values(errors).join(' '), 'danger'),
+        onFinish: () => {
+            uploadingInstruction.value = false;
+            instructionInput.value.value = '';
+        },
+    });
+}
+
+function removeInstruction() {
+    router.delete(url(`/assemblies/${props.entry.id}/instruction`), { preserveScroll: true });
 }
 
 const addDialog = ref(null);
@@ -160,6 +225,20 @@ function remove() {
                             <span class="text-warning-emphasis">{{ totals.lost }}</span>
                         </li>
 
+                        <li v-if="entry.instruction" class="list-group-item">
+                            <!-- download: сервер и так отдаёт вложением, атрибут
+                                 лишь избавляет от перехода на пустую вкладку. -->
+                            <a
+                                :href="instructionHref"
+                                :title="entry.instruction"
+                                download
+                                class="text-decoration-none"
+                            >
+                                <i class="mdi mdi-file-download-outline"></i>
+                                {{ t('assembly.instruction') }}
+                            </a>
+                        </li>
+
                         <EntryMetaRows :meta="meta" :dictionaries="dictionaries" :currency="currency" />
                     </ul>
 
@@ -215,6 +294,7 @@ function remove() {
                                         type="file"
                                         accept="image/*"
                                         class="form-control"
+                                        :disabled="uploadingCover"
                                         @change="uploadCover"
                                     />
                                     <div class="form-text">{{ t('assembly.cover_hint') }}</div>
@@ -226,6 +306,33 @@ function remove() {
                                     >
                                         {{ t('assembly.cover_remove') }}
                                     </button>
+                                </div>
+
+                                <div>
+                                    <label for="assemblyInstruction" class="form-label">
+                                        {{ t('assembly.instruction') }}
+                                    </label>
+                                    <input
+                                        id="assemblyInstruction"
+                                        ref="instructionInput"
+                                        type="file"
+                                        class="form-control"
+                                        :disabled="uploadingInstruction"
+                                        @change="uploadInstruction"
+                                    />
+                                    <div class="form-text">{{ t('assembly.instruction_hint') }}</div>
+                                    <div v-if="entry.instruction" class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="small text-body-secondary text-break">
+                                            <i class="mdi mdi-paperclip"></i> {{ entry.instruction }}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-link px-0"
+                                            @click="removeInstruction"
+                                        >
+                                            {{ t('assembly.instruction_remove') }}
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div class="d-flex flex-wrap gap-2">

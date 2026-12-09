@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Collection\Actions\MoveParts;
 use App\Collection\Actions\UpdateEntryMeta;
 use App\Collection\AssemblyImages;
+use App\Collection\AssemblyInstructions;
 use App\Collection\Export\Export;
 use App\Collection\Models\Entry;
 use App\Collection\Models\Item;
@@ -102,8 +103,12 @@ class AssembliesController extends Controller
         return to_route('assemblies.show', $entry);
     }
 
-    public function show(Entry $entry, EntryContents $contents, AssemblyImages $images): Response
-    {
+    public function show(
+        Entry $entry,
+        EntryContents $contents,
+        AssemblyImages $images,
+        AssemblyInstructions $instructions,
+    ): Response {
         abort_unless($entry->isAssembly(), 404);
 
         return Inertia::render('Assemblies/Show', [
@@ -111,6 +116,8 @@ class AssembliesController extends Controller
                 'id' => $entry->id,
                 'name' => $entry->name,
                 'has_image' => $images->has($entry->id),
+                // The file's own name, or null: the card offers it for download.
+                'instruction' => $instructions->name($entry->id),
             ],
             // Flat: an assembly is a list of parts, not a tree. What a part is
             // made of in the catalogue travels with it but is not shown.
@@ -168,8 +175,12 @@ class AssembliesController extends Controller
      * the set. An assembly is the other way round: the bricks are still on the
      * table, only the idea of them being one thing is gone.
      */
-    public function destroy(Entry $entry, MoveParts $move, AssemblyImages $images): RedirectResponse
-    {
+    public function destroy(
+        Entry $entry,
+        MoveParts $move,
+        AssemblyImages $images,
+        AssemblyInstructions $instructions,
+    ): RedirectResponse {
         abort_unless($entry->isAssembly(), 404);
 
         DB::transaction(function () use ($entry, $move) {
@@ -181,6 +192,7 @@ class AssembliesController extends Controller
         });
 
         $images->delete($entry->id);
+        $instructions->delete($entry->id);
 
         return to_route('assemblies.index')
             ->with('flash', ['message' => __('app.assembly.returned')]);
@@ -318,6 +330,32 @@ class AssembliesController extends Controller
 
         // По той же причине, что и при загрузке: «назад» под панелью ведёт в
         // корень.
+        return to_route('assemblies.show', $entry)
+            ->with('flash', ['message' => __('app.collection.saved')]);
+    }
+
+    /** Any file up to the limit: instructions come as PDFs, scans, models and archives alike. */
+    public function storeInstruction(Request $request, Entry $entry, AssemblyInstructions $instructions): RedirectResponse
+    {
+        abort_unless($entry->isAssembly(), 404);
+
+        $request->validate([
+            'instruction' => ['required', 'file', 'max:'.AssemblyInstructions::MAX_KB],
+        ]);
+
+        $instructions->put($entry->id, $request->file('instruction'));
+
+        // Возврат назван прямо по той же причине, что и у картинки.
+        return to_route('assemblies.show', $entry)
+            ->with('flash', ['message' => __('app.collection.saved')]);
+    }
+
+    public function destroyInstruction(Entry $entry, AssemblyInstructions $instructions): RedirectResponse
+    {
+        abort_unless($entry->isAssembly(), 404);
+
+        $instructions->delete($entry->id);
+
         return to_route('assemblies.show', $entry)
             ->with('flash', ['message' => __('app.collection.saved')]);
     }

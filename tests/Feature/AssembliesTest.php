@@ -371,6 +371,129 @@ class AssembliesTest extends TestCase
         $this->get('/images/assembly/'.$assembly->id)->assertNotFound();
     }
 
+    /** Refusals reach the page as errors, which it shows; a picture that silently did not save looked like a bug. */
+    public function test_a_picture_too_large_or_not_a_picture_is_refused(): void
+    {
+        Storage::fake('images');
+
+        $assembly = $this->assembly();
+
+        $this->post("/assemblies/{$assembly->id}/image", [
+            'image' => UploadedFile::fake()->image('shelf.jpg')->size(4097),
+        ])->assertSessionHasErrors(['image' => __('validation.custom.image.max')]);
+
+        $this->post("/assemblies/{$assembly->id}/image", [
+            'image' => UploadedFile::fake()->createWithContent('manual.pdf', '%PDF-1.4'),
+        ])->assertSessionHasErrors('image');
+
+        $this->get('/assemblies/'.$assembly->id)
+            ->assertInertia(fn ($page) => $page->where('entry.has_image', false));
+    }
+
+    /**
+     * Instructions are any file, and they always come back as a download
+     * under the name they were uploaded with — never shown in the browser,
+     * which for an uploaded HTML page would mean running it in our origin.
+     */
+    public function test_an_assembly_can_be_given_instructions(): void
+    {
+        Storage::fake('images');
+
+        $assembly = $this->assembly();
+        $url = "/files/assembly/{$assembly->id}/instruction";
+
+        $this->get($url)->assertNotFound();
+        $this->get('/assemblies/'.$assembly->id)
+            ->assertInertia(fn ($page) => $page->where('entry.instruction', null));
+
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->createWithContent('Замок.html', '<script>alert(1)</script>'),
+        ])->assertRedirect('/assemblies/'.$assembly->id);
+
+        $this->get('/assemblies/'.$assembly->id)
+            ->assertInertia(fn ($page) => $page->where('entry.instruction', 'Замок.html'));
+
+        $response = $this->get($url)
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/octet-stream')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertDownload('Zamok.html');
+
+        $this->assertStringContainsString(
+            "filename*=utf-8''".rawurlencode('Замок.html'),
+            $response->headers->get('Content-Disposition'),
+        );
+
+        $this->assertSame(
+            '<script>alert(1)</script>',
+            file_get_contents($response->baseResponse->getFile()->getPathname()),
+        );
+
+        // A second upload replaces the first rather than sitting beside it.
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->create('manual.pdf', 100, 'application/pdf'),
+        ]);
+
+        $this->get('/assemblies/'.$assembly->id)
+            ->assertInertia(fn ($page) => $page->where('entry.instruction', 'manual.pdf'));
+        $this->assertCount(1, Storage::disk('images')->allFiles('assemblies/instructions'));
+
+        $this->delete("/assemblies/{$assembly->id}/instruction")
+            ->assertRedirect('/assemblies/'.$assembly->id);
+
+        $this->get($url)->assertNotFound();
+    }
+
+    public function test_instructions_larger_than_ten_megabytes_are_refused(): void
+    {
+        Storage::fake('images');
+
+        $assembly = $this->assembly();
+
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->create('manual.pdf', 10241),
+        ])->assertSessionHasErrors('instruction');
+
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->create('manual.pdf', 10240),
+        ])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_hostile_file_name_is_stored_inside_the_assembly(): void
+    {
+        Storage::fake('images');
+
+        $assembly = $this->assembly();
+
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->createWithContent('a:b?c.pdf', 'x'),
+        ]);
+
+        $this->assertSame(
+            ["assemblies/instructions/{$assembly->id}/a_b_c.pdf"],
+            Storage::disk('images')->allFiles('assemblies/instructions'),
+        );
+        $this->assertSame('instruction', \App\Collection\AssemblyInstructions::safeName('../..'));
+        $this->assertSame('evil.php', \App\Collection\AssemblyInstructions::safeName('..\\..\\evil.php'));
+        // Not UTF-8: the name is spoilt, the extension survives.
+        $this->assertStringEndsWith('.pdf', \App\Collection\AssemblyInstructions::safeName("\xC8\xED.pdf"));
+    }
+
+    public function test_deleting_an_assembly_deletes_its_instructions(): void
+    {
+        Storage::fake('images');
+
+        $assembly = $this->assembly();
+
+        $this->post("/assemblies/{$assembly->id}/instruction", [
+            'instruction' => UploadedFile::fake()->create('manual.pdf', 10),
+        ]);
+
+        $this->delete('/assemblies/'.$assembly->id);
+
+        $this->assertSame([], Storage::disk('images')->allFiles('assemblies/instructions'));
+    }
+
     /**
      * What an assembly is short of.
      *

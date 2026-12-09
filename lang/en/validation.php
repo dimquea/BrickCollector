@@ -182,6 +182,8 @@ return [
         'url_set' => ['regex' => 'An address must start with http:// or https://.'],
         'url_minifig' => ['regex' => 'An address must start with http:// or https://.'],
         'url_part' => ['regex' => 'An address must start with http:// or https://.'],
+        'instruction' => ['max' => 'The instructions file must not be larger than 10 MB.'],
+        'image' => ['max' => 'The picture must not be larger than 4 MB.'],
 
         'attribute-name' => [
             'rule-name' => 'custom-message',
@@ -206,6 +208,8 @@ return [
      */
     'attributes' => [
         'label' => 'Button label',
+        'image' => 'Picture',
+        'instruction' => 'Instructions',
         'url_set' => 'Set address',
         'url_minifig' => 'Minifigure address',
         'url_part' => 'Part address',

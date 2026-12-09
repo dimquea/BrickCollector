@@ -148,6 +148,10 @@ Route::post('/assemblies/{entry}/image', [AssembliesController::class, 'storeIma
     ->name('assemblies.image.store');
 Route::delete('/assemblies/{entry}/image', [AssembliesController::class, 'destroyImage'])
     ->name('assemblies.image.destroy');
+Route::post('/assemblies/{entry}/instruction', [AssembliesController::class, 'storeInstruction'])
+    ->name('assemblies.instruction.store');
+Route::delete('/assemblies/{entry}/instruction', [AssembliesController::class, 'destroyInstruction'])
+    ->name('assemblies.instruction.destroy');
 
 /*
  * Желаемое — не раздел коллекции: им не владеют. Список без меты, строка
