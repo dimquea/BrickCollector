@@ -221,6 +221,109 @@ class AssembliesTest extends TestCase
         $this->assertSame(3, (int) app(PartTotals::class)->one('brick', 11)->loose);
     }
 
+    /** An assembly row of 10 with 3 marked missing: 7 bricks are on the table. */
+    private function rowWithMissing(Entry $assembly): object
+    {
+        $this->lot(10);
+
+        $this->postJson("/assemblies/{$assembly->id}/parts", [
+            'item_id' => 'brick', 'color_id' => 11, 'qty' => 10,
+        ])->assertOk();
+
+        $row = $this->rows($assembly)->first();
+
+        $this->patchJson("/lots/{$row->id}", ['lost_qty' => 3])->assertOk();
+
+        return $row;
+    }
+
+    /**
+     * Only what is on the table goes back. A brick marked missing was never
+     * there; returning it made bricks out of nothing — the loose pile grew by
+     * every brick the model was still waiting for.
+     */
+    public function test_removing_a_part_gives_back_only_what_is_there(): void
+    {
+        $assembly = $this->assembly();
+        $row = $this->rowWithMissing($assembly);
+
+        $this->deleteJson("/assemblies/{$assembly->id}/parts/{$row->id}")->assertOk();
+
+        $part = app(PartTotals::class)->one('brick', 11);
+
+        $this->assertSame(7, (int) $part->loose);
+        $this->assertSame(7, (int) $part->total, 'the collection holds the bricks it held before');
+        $this->assertFalse($assembly->fresh()->flag_incomplete, 'nothing is missing any more');
+    }
+
+    /**
+     * Lowering the quantity means the model needs fewer: the missing go first,
+     * and only what is on the table beyond the new need goes back.
+     */
+    public function test_lowering_the_quantity_writes_off_the_missing_first(): void
+    {
+        $assembly = $this->assembly();
+        $row = $this->rowWithMissing($assembly);
+
+        // 10 needed, 3 missing → 6 needed: the 3 missing and one more go.
+        $this->patchJson("/assemblies/{$assembly->id}/parts/{$row->id}", ['qty' => 6])->assertOk();
+
+        $left = $this->rows($assembly)->first();
+
+        $this->assertSame(6, (int) $left->qty);
+        $this->assertSame(0, (int) $left->lost_qty);
+        $this->assertSame(1, (int) app(PartTotals::class)->one('brick', 11)->loose);
+        $this->assertSame(7, (int) app(PartTotals::class)->one('brick', 11)->total);
+        $this->assertFalse($assembly->fresh()->flag_incomplete);
+    }
+
+    /** Lowered by less than is missing: the mark shrinks, and nothing goes back. */
+    public function test_lowering_within_the_missing_gives_nothing_back(): void
+    {
+        $assembly = $this->assembly();
+        $row = $this->rowWithMissing($assembly);
+
+        $this->patchJson("/assemblies/{$assembly->id}/parts/{$row->id}", ['qty' => 8])->assertOk();
+
+        $left = $this->rows($assembly)->first();
+
+        $this->assertSame(8, (int) $left->qty);
+        $this->assertSame(1, (int) $left->lost_qty, 'still one short');
+        $this->assertSame(0, Entry::where('item_type', 'P')->count(), 'no empty lot is made');
+        $this->assertTrue($assembly->fresh()->flag_incomplete);
+    }
+
+    /** A row missing whole has nothing on the table, and makes no lot. */
+    public function test_removing_a_part_missing_whole_makes_no_lot(): void
+    {
+        $assembly = $this->assembly();
+        $this->lot(2);
+
+        $this->postJson("/assemblies/{$assembly->id}/parts", [
+            'item_id' => 'brick', 'color_id' => 11, 'qty' => 2,
+        ])->assertOk();
+
+        $row = $this->rows($assembly)->first();
+        $this->patchJson("/lots/{$row->id}", ['lost_qty' => 2])->assertOk();
+
+        $this->deleteJson("/assemblies/{$assembly->id}/parts/{$row->id}")
+            ->assertOk()
+            ->assertJson(['message' => __('app.assembly.written_off')]);
+
+        $this->assertSame(0, Entry::where('item_type', 'P')->count());
+        $this->assertCount(0, $this->rows($assembly));
+    }
+
+    public function test_deleting_an_assembly_returns_only_what_is_there(): void
+    {
+        $assembly = $this->assembly();
+        $this->rowWithMissing($assembly);
+
+        $this->delete('/assemblies/'.$assembly->id)->assertRedirect('/assemblies');
+
+        $this->assertSame(7, (int) app(PartTotals::class)->one('brick', 11)->loose);
+    }
+
     /**
      * A set deleted takes its contents with it: they were the set. An assembly
      * is the other way round — the bricks are still on the table.

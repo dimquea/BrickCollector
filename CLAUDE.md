@@ -247,6 +247,11 @@ request path reads the cache and records what is missing.
   purchase, and half a receipt belongs to nobody. Giving back always makes a new lot with no date and
   no price: where the brick came from was forgotten when it went in. Deleting an assembly returns its
   parts rather than eating them, unlike a set, whose contents *were* the set.
+  **Only what is on the table goes back.** A brick marked missing in an assembly was never there, so
+  lowering a row writes off the missing first and returns only the surplus of what is there (10
+  needed, 3 missing, lowered to 6: one brick back, nothing missing); removing a row returns
+  `qty − lost_qty`. Returning the whole quantity once grew the loose pile by every brick a model was
+  still waiting for.
 - **The same law holds for a set built from loose parts and for a set parted out** (`AddFromLoose`,
   `PartOut`). Only loose lots are taken from — a brick in another set belongs to that set. What is
   not found is marked lost on the new copy, and **spares are taken too**, after what is needed: a

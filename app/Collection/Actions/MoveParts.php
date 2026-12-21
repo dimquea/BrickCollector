@@ -28,6 +28,8 @@ use Illuminate\Validation\ValidationException;
  */
 class MoveParts
 {
+    public function __construct(private readonly RecalculateEntryFlags $flags) {}
+
     /** Takes parts out of the loose pile and puts them into an assembly. */
     public function intoAssembly(Entry $assembly, string $itemId, int $colorId, int $qty): void
     {
@@ -127,27 +129,50 @@ class MoveParts
         }
     }
 
-    /** Gives parts back from an assembly to the loose pile, as a new lot. */
-    public function outOfAssembly(Entry $assembly, Item $row, int $qty): Entry
+    /**
+     * Lowers an assembly row by $qty and gives back to the loose pile, as a
+     * new lot, only the bricks that are actually there.
+     *
+     * A brick marked missing in an assembly was never on the table — the model
+     * is waiting for it. Lowering the row means the model needs fewer, so the
+     * missing are written off first and only what is on the table beyond the
+     * new need goes back: 10 needed with 3 missing, lowered to 6, returns one
+     * brick and leaves nothing missing. Returning the missing ones too made
+     * bricks out of nothing.
+     *
+     * @return Entry|null the new lot, or null when nothing was there to return
+     */
+    public function outOfAssembly(Entry $assembly, Item $row, int $qty): ?Entry
     {
         return DB::transaction(function () use ($assembly, $row, $qty) {
-            $qty = min($qty, $row->qty);
+            $removed = min($qty, $row->qty);
+            $writtenOff = min($row->lost_qty, $removed);
+            $returned = $removed - $writtenOff;
+            $lot = null;
 
-            $lot = Entry::create([
-                'item_type' => 'P',
-                'item_id' => $row->item_id,
-                'color_id' => $row->color_id,
-                'flag_incomplete' => false,
-                'flag_missing_figs' => false,
-            ]);
+            if ($returned > 0) {
+                $lot = Entry::create([
+                    'item_type' => 'P',
+                    'item_id' => $row->item_id,
+                    'color_id' => $row->color_id,
+                    'flag_incomplete' => false,
+                    'flag_missing_figs' => false,
+                ]);
 
-            $this->copy($row, $lot, $qty, null, null);
+                $this->copy($row, $lot, $returned, null, null);
+            }
 
-            if ($qty === $row->qty) {
+            if ($removed === $row->qty) {
                 $row->delete();
             } else {
-                $this->scale($row, $row->qty - $qty);
+                $lost = $row->lost_qty - $writtenOff;
+
+                $this->scale($row, $row->qty - $removed);
+                $row->update(['lost_qty' => $lost]);
             }
+
+            // The mark that made the assembly incomplete may be gone with it.
+            $this->flags->handle($assembly);
 
             return $lot;
         });

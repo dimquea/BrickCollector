@@ -286,21 +286,33 @@ class AssembliesController extends Controller
         $qty = (int) $validated['qty'];
 
         if ($qty < $item->qty) {
-            $move->outOfAssembly($entry, $item, $item->qty - $qty);
-        } elseif ($qty > $item->qty) {
-            $move->intoAssembly($entry, $item->item_id, $item->color_id, $qty - $item->qty);
+            $lot = $move->outOfAssembly($entry, $item, $item->qty - $qty);
+
+            return response()->json(['message' => $this->givenBack($lot)]);
         }
 
-        return response()->json(['message' => __('app.assembly.returned')]);
+        if ($qty > $item->qty) {
+            $move->intoAssembly($entry, $item->item_id, $item->color_id, $qty - $item->qty);
+
+            return response()->json(['message' => __('app.assembly.added')]);
+        }
+
+        return response()->json(['message' => __('app.collection.saved')]);
     }
 
     public function removePart(Entry $entry, Item $item, MoveParts $move): JsonResponse
     {
         abort_unless($entry->isAssembly() && $item->entry_id === $entry->id, 404);
 
-        $move->outOfAssembly($entry, $item, $item->qty);
+        $lot = $move->outOfAssembly($entry, $item, $item->qty);
 
-        return response()->json(['message' => __('app.assembly.returned')]);
+        return response()->json(['message' => $this->givenBack($lot)]);
+    }
+
+    /** Only what was on the table goes back; a row missing whole gives nothing. */
+    private function givenBack(?Entry $lot): string
+    {
+        return $lot === null ? __('app.assembly.written_off') : __('app.assembly.returned');
     }
 
     public function storeImage(Request $request, Entry $entry, AssemblyImages $images): RedirectResponse

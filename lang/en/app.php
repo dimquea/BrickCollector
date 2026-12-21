@@ -58,6 +58,7 @@ return [
         'give_back' => 'Back to the loose pile',
         'not_enough' => 'The loose pile holds only :count of those.',
         'returned' => 'Given back to the loose pile.',
+        'written_off' => 'Removed. The bricks were marked missing, so there was nothing to give back.',
         'added' => 'Added to the assembly.',
         'empty' => 'Nothing in it yet.',
         'empty_hint' => 'Add parts from the collection.',
