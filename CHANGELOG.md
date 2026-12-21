@@ -3,6 +3,17 @@
 Notable changes, newest first. Versions follow [semantic versioning](https://semver.org):
 the middle number moves when something is added, the last one when something is fixed.
 
+## 1.11.3 — 2026-12-21
+
+### Fixed
+
+- **A part marked missing in an assembly no longer comes back as a real one.** Removing a part
+  from an assembly, lowering its quantity or deleting the assembly returned the whole quantity to
+  the loose pile, missing bricks included, so the pile grew by bricks that were never there. Only
+  what is on the table goes back now. Lowering the quantity writes off the missing first: 10 needed
+  with 3 missing, lowered to 6, returns one brick and leaves nothing missing. The assembly's
+  "missing" mark follows the change instead of staying behind.
+
 ## 1.11.2 — 2026-12-09
 
 ### Added
