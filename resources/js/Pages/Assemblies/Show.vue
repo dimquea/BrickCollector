@@ -5,7 +5,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import Link from '@/Components/AppLink.vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import AssemblyImage from '@/Components/AssemblyImage.vue';
-import OwnedLotsTable from '@/Components/OwnedLotsTable.vue';
+import SetPartsList from '@/Components/SetPartsList.vue';
 import EntryMetaForm from '@/Components/EntryMetaForm.vue';
 import EntryMetaBadges from '@/Components/EntryMetaBadges.vue';
 import EntryMetaRows from '@/Components/EntryMetaRows.vue';
@@ -402,7 +402,14 @@ function remove() {
                     </div>
 
                     <div v-if="parts.length" class="card-body p-0">
-                        <OwnedLotsTable :lots="parts" @saved="refresh" />
+                        <!-- Отбор и порядок — те же, что у набора. Выгрузка
+                             недостачи здесь не повторяется: она в управлении. -->
+                        <SetPartsList
+                            :lots="parts"
+                            :loose-source="`/assemblies/${entry.id}/shortage/loose`"
+                            memory="brickcollector.sort.assembly-parts"
+                            @saved="refresh"
+                        />
                     </div>
 
                     <div v-else class="card-body">

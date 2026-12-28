@@ -1,9 +1,10 @@
 <script setup>
-import { computed, reactive, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import OwnedLotsTable from '@/Components/OwnedLotsTable.vue';
 import SearchSelect from '@/Components/SearchSelect.vue';
 import SortControl from '@/Components/SortControl.vue';
 import ExportButton from '@/Components/ExportButton.vue';
+import ShortageLooseDialog from '@/Components/ShortageLooseDialog.vue';
 import { t } from '@/i18n';
 
 /**
@@ -20,11 +21,15 @@ const props = defineProps({
     lots: { type: Array, required: true },
     /** Пункты выгрузки недостачи; null — выгружать нечего. */
     shortage: { type: Array, default: null },
+    /** Где искать недостающее в свободных; null — кнопки нет. */
+    looseSource: { type: String, default: null },
+    /** Ключ, под которым помнится порядок: у сборки он свой. */
+    memory: { type: String, default: 'brickcollector.sort.set-parts' },
 });
 
 const emit = defineEmits(['saved']);
 
-const MEMORY = 'brickcollector.sort.set-parts';
+const MEMORY = props.memory;
 
 function remembered() {
     try {
@@ -57,6 +62,29 @@ const parts = computed(() => props.lots.filter((lot) => lot.type === 'P'));
 const isShort = (lot) => (lot.counts || lot.is_counterpart) && lot.lost_qty > 0;
 
 const hasShortage = computed(() => parts.value.some(isShort));
+
+// Искать в свободных есть что, если недостаёт детали хоть где-то в дереве —
+// по правилу выгрузки недостачи: фигурка или поднабор, потерянные целиком,
+// ищутся как целое, а не по деталям, и в свободных деталях их не найти.
+function missingPart(lots) {
+    return lots.some((lot) => {
+        const held = lot.counts || lot.is_counterpart;
+
+        if (lot.type === 'P') {
+            return held && lot.lost_qty > 0;
+        }
+
+        if (held && lot.lost_qty >= lot.qty) {
+            return false;
+        }
+
+        return missingPart(lot.children ?? []);
+    });
+}
+
+const canFind = computed(() => props.looseSource !== null && missingPart(props.lots));
+
+const finder = ref(null);
 
 const colourOptions = computed(() => {
     const seen = new Map();
@@ -106,12 +134,14 @@ watch(hasShortage, (value) => {
 <template>
     <div>
         <div class="d-flex flex-wrap align-items-end gap-2 p-2 border-bottom">
-            <div v-if="hasShortage" class="form-check mb-2 me-2">
+            <div v-if="hasShortage" class="form-check mb-2">
                 <input id="setPartsLost" v-model="view.lost" class="form-check-input" type="checkbox" />
                 <label class="form-check-label" for="setPartsLost">{{ t('collection.lost_only') }}</label>
             </div>
 
-            <div style="min-width: 10rem" class="flex-grow-1 flex-sm-grow-0">
+            <!-- Цвет уступает место: порядку нужна вся его ширина («По умолчанию»
+                 и кнопка направления), а название цвета можно и обрезать. -->
+            <div style="flex: 1 1 6.5rem; min-width: 6.5rem; max-width: 12rem">
                 <label for="setPartsColour" class="form-label">{{ t('lot.color') }}</label>
                 <SearchSelect
                     id="setPartsColour"
@@ -126,15 +156,28 @@ watch(hasShortage, (value) => {
                 v-model:by="view.sort"
                 v-model:dir="view.dir"
                 :options="sortOptions"
-                style="min-width: 12rem"
             />
 
-            <div v-if="shortage" class="ms-auto">
-                <ExportButton :items="shortage" :label="t('collection.export_shortage')" />
+            <!-- Только значки, подписи — в подсказках: две кнопки с подписями
+                 не помещались в строку фильтров набора и уходили на следующую. -->
+            <div v-if="canFind || shortage" class="ms-auto d-flex gap-2">
+                <button
+                    v-if="canFind"
+                    type="button"
+                    class="btn btn-outline-secondary px-2"
+                    :title="t('collection.find_in_loose')"
+                    :aria-label="t('collection.find_in_loose')"
+                    @click="finder.open()"
+                >
+                    <i class="mdi mdi-magnify"></i>
+                </button>
+                <ExportButton v-if="shortage" :items="shortage" :title="t('collection.export_shortage')" />
             </div>
         </div>
 
         <OwnedLotsTable :lots="shown" @saved="emit('saved', $event)" />
+
+        <ShortageLooseDialog v-if="looseSource" ref="finder" :source="looseSource" />
 
         <p v-if="! shown.length" class="text-body-secondary p-3 mb-0">{{ t('catalog.nothing_found') }}</p>
     </div>

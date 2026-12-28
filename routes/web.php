@@ -76,6 +76,10 @@ Route::patch('/sets/{entry}', [SetsController::class, 'update'])->name('sets.upd
 Route::delete('/sets/{entry}', [SetsController::class, 'destroy'])->name('sets.destroy');
 // Недостача одной группы экземпляра — деталей, фигурок, поднаборов — со
 // всем, что внутри неё.
+// Свободные партии с тем, чего в экземпляре недостаёт. Объявлено раньше
+// выгрузки группы, хотя спутать их нельзя: группа — одна заглавная буква.
+Route::get('/sets/{entry}/shortage/loose', [SetsController::class, 'shortageInLoose'])
+    ->name('sets.shortage.loose');
 Route::get('/sets/{entry}/shortage/{group}', [SetsController::class, 'shortage'])
     ->where('group', '[A-Z]')
     ->name('sets.shortage');
@@ -137,6 +141,8 @@ Route::get('/assemblies/{entry}/export/{kind}', [AssembliesController::class, 'e
     ->where('kind', 'inventory|shortage')
     ->name('assemblies.export');
 
+Route::get('/assemblies/{entry}/shortage/loose', [AssembliesController::class, 'shortageInLoose'])
+    ->name('assemblies.shortage.loose');
 Route::get('/assemblies/{entry}/loose', [AssembliesController::class, 'loose'])->name('assemblies.loose');
 Route::post('/assemblies/{entry}/parts', [AssembliesController::class, 'addPart'])->name('assemblies.parts.add');
 Route::patch('/assemblies/{entry}/parts/{item}', [AssembliesController::class, 'updatePart'])

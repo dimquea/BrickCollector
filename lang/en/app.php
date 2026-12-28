@@ -408,6 +408,10 @@ return [
         'danger_zone' => 'Danger zone',
         'used' => 'Used',
         'export_shortage' => 'Export the shortage',
+        'find_in_loose' => 'Find in loose parts',
+        'find_in_loose_empty' => 'No loose lot holds anything missing here.',
+        'in_lot' => 'In the lot',
+        'needed_here' => 'Needed here',
         'partout' => 'Part out',
         'partout_hint' => 'Parts and minifigures go to the loose pile, with storage and purchase date; the set itself is removed.',
         'manage' => 'Manage',
@@ -521,6 +525,7 @@ return [
 
     'errors' => [
         'save_failed' => 'Could not save. The server did not answer.',
+        'load_failed' => 'Could not load. The server did not answer.',
     ],
 
     'locale' => [

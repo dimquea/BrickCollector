@@ -18,6 +18,8 @@ defineProps({
     items: { type: Array, required: true },
     /** Подпись рядом с иконкой: в строке фильтров не нужна, на странице сборки нужна. */
     label: { type: String, default: null },
+    /** Подсказка при наведении, когда общее «Экспорт» не говорит, что именно выгрузится. */
+    title: { type: String, default: null },
 });
 </script>
 
@@ -27,8 +29,8 @@ defineProps({
             type="button"
             class="btn btn-outline-secondary text-nowrap dropdown-toggle"
             data-bs-toggle="dropdown"
-            :title="t('export.title')"
-            :aria-label="label ?? t('export.title')"
+            :title="title ?? t('export.title')"
+            :aria-label="label ?? title ?? t('export.title')"
         >
             <i class="mdi mdi-tray-arrow-down"></i>
             <!-- На телефоне — только значок: подпись съедала целую строку, а

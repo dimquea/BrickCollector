@@ -14,6 +14,7 @@ use App\Collection\Models\Storage;
 use App\Collection\Models\Tag;
 use App\Collection\Queries\EntryContents;
 use App\Collection\Queries\LooseParts;
+use App\Collection\Queries\ShortageInLoose;
 use App\Http\ListFilters;
 use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
@@ -236,6 +237,14 @@ class AssembliesController extends Controller
             'color' => (int) $row->color_id,
             'qty' => (int) $row->qty,
         ]), 'assembly');
+    }
+
+    /** Loose lots holding what this assembly is missing, for the dialog. */
+    public function shortageInLoose(Entry $entry, ShortageInLoose $query): JsonResponse
+    {
+        abort_unless($entry->isAssembly(), 404);
+
+        return response()->json(['lots' => $query->of($entry)]);
     }
 
     /** Loose parts available to build with, for the dialog. */

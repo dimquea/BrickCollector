@@ -299,6 +299,7 @@ async function partOut() {
                                     v-if="group.key === 'P'"
                                     :lots="contents"
                                     :shortage="group.short ? group.shortage : null"
+                                    :loose-source="`/sets/${entry.id}/shortage/loose`"
                                     @saved="applySaved"
                                 />
 

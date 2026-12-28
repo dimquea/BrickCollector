@@ -13,6 +13,7 @@ use App\Collection\Models\Status;
 use App\Collection\Models\Storage;
 use App\Collection\Models\Tag;
 use App\Collection\Queries\EntryContents;
+use App\Collection\Queries\ShortageInLoose;
 use App\Collection\Queries\EntryFacets;
 use App\Collection\Queries\SearchEntries;
 use App\Support\ExternalLinks;
@@ -120,6 +121,14 @@ class SetsController extends Controller
         ], Shortage::of($lots));
 
         return Export::respond(Export::kind($request, 'wanted'), $rows, 'shortage-'.$entry->item_id);
+    }
+
+    /** Loose lots holding what this copy is missing, for the dialog. */
+    public function shortageInLoose(Entry $entry, ShortageInLoose $query): JsonResponse
+    {
+        abort_unless(in_array($entry->item_type, self::TYPES, true), 404);
+
+        return response()->json(['lots' => $query->of($entry)]);
     }
 
     public function show(Entry $entry, EntryContents $contents): Response|RedirectResponse
