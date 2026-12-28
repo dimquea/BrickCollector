@@ -34,8 +34,9 @@ itself — quantities, losses and notes stay put — and Settings says what move
 inside a minifigure inside a set. A set then knows it is incomplete without
 your having to open it. A spare part is not a missing one — losing a spare
 leaves the set complete. What a set is short of exports straight from its page,
-and a minifigure or a sub-set inside it takes a note of its own — a crack in a
-leg — which the minifigure's card shows too.
+which also finds it among your loose parts, lot by lot; a minifigure or a
+sub-set inside it takes a note of its own — a crack in a leg — which the
+minifigure's card shows too.
 
 **Building from what you have.** The catalogue card of a set or a minifigure
 tells how much of it the collection already holds — anywhere, in other sets, or

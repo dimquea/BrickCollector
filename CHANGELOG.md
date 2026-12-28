@@ -3,6 +3,17 @@
 Notable changes, newest first. Versions follow [semantic versioning](https://semver.org):
 the middle number moves when something is added, the last one when something is fixed.
 
+## 1.12.0 — 2026-12-28
+
+### Added
+
+- **Find what is missing in the loose parts.** When a set or an assembly is short of a part
+  anywhere in it, "Find in loose parts" above its parts lists the loose lots that hold one: picture,
+  name linking to the lot, the lot's tags, number, colour, how many the lot has and how many are
+  needed here. A figure or subset lost whole is not looked for piece by piece, just as in the
+  shortage export.
+- **An assembly's parts can be filtered and sorted** like a set's: missing only, colour and order.
+
 ## 1.11.3 — 2026-12-21
 
 ### Fixed
